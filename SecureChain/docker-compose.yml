@@ -1,0 +1,88 @@
+version: "3.9"
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/SecureChain.API/Dockerfile
+    container_name: securechain-api
+    ports:
+      - "5000:80"
+      - "5001:443"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=sqlserver;Database=SecureChainDb;User Id=sa;Password=SecureChain@123;TrustServerCertificate=True;
+      - Jwt__Key=SecureChain@SuperSecret#Key2024!ChangeThisInProduction
+      - Jwt__Issuer=SecureChain.API
+      - Jwt__Audience=SecureChain.Client
+      - Blockchain__RpcUrl=http://ganache:8545
+      - IPFS__ApiUrl=http://ipfs:5001
+      - IPFS__Gateway=http://ipfs:8080/ipfs/
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      ganache:
+        condition: service_started
+    networks:
+      - securechain-net
+    restart: unless-stopped
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: securechain-sqlserver
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=SecureChain@123
+      - MSSQL_PID=Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools/bin/sqlcmd", "-S", "localhost", "-U", "sa", "-P", "SecureChain@123", "-Q", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - securechain-net
+    restart: unless-stopped
+
+  ganache:
+    image: trufflesuite/ganache:latest
+    container_name: securechain-ganache
+    ports:
+      - "8545:8545"
+    command: >
+      --deterministic
+      --accounts 10
+      --host 0.0.0.0
+      --port 8545
+      --networkId 1337
+      --db /ganache-data
+    volumes:
+      - ganache-data:/ganache-data
+    networks:
+      - securechain-net
+    restart: unless-stopped
+
+  ipfs:
+    image: ipfs/kubo:latest
+    container_name: securechain-ipfs
+    ports:
+      - "4001:4001"
+      - "5001:5001"
+      - "8080:8080"
+    volumes:
+      - ipfs-data:/data/ipfs
+    networks:
+      - securechain-net
+    restart: unless-stopped
+
+volumes:
+  sqlserver-data:
+  ganache-data:
+  ipfs-data:
+
+networks:
+  securechain-net:
+    driver: bridge

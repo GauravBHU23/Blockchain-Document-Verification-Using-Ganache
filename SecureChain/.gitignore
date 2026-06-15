@@ -1,0 +1,32 @@
+
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+_ReSharper*/
+TestResults/
+*.ncrunch*
+packages/
+!packages/build/
+.nuget/
+*.lock
+*.log
+logs/
+
+## Secrets — never commit these
+appsettings.Production.json
+*.pfx
+*.p12
+
+## Node
+blockchain/node_modules/
+blockchain/build/
+
+## Docker
+.docker/
+
+## OS
+.DS_Store
+Thumbs.db

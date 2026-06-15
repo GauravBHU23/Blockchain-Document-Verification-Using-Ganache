@@ -1,0 +1,62 @@
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+env:
+  APP_NAME: securechain
+  REGISTRY_NAME: securechainacr
+  IMAGE_NAME: securechain-api
+  RESOURCE_GROUP: securechain-rg
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy to Azure
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── Checkout ──────────────────────────────────────────────────────────
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ── Login to Azure ─────────────────────────────────────────────────────
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      # ── Login to Azure Container Registry ─────────────────────────────────
+      - name: Login to Azure Container Registry
+        run: |
+          az acr login --name ${{ env.REGISTRY_NAME }}
+
+      # ── Build & Push Docker image ──────────────────────────────────────────
+      - name: Build and push Docker image
+        run: |
+          ACR_LOGIN_SERVER=$(az acr show --name ${{ env.REGISTRY_NAME }} --query loginServer -o tsv)
+          docker build -t "${ACR_LOGIN_SERVER}/${{ env.IMAGE_NAME }}:${{ github.sha }}" .
+          docker tag "${ACR_LOGIN_SERVER}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
+                     "${ACR_LOGIN_SERVER}/${{ env.IMAGE_NAME }}:latest"
+          docker push "${ACR_LOGIN_SERVER}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          docker push "${ACR_LOGIN_SERVER}/${{ env.IMAGE_NAME }}:latest"
+
+      # ── Deploy to Azure App Service ────────────────────────────────────────
+      - name: Deploy to Azure Web App
+        run: |
+          ACR_LOGIN_SERVER=$(az acr show --name ${{ env.REGISTRY_NAME }} --query loginServer -o tsv)
+          az webapp config container set \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --name ${{ env.APP_NAME }} \
+            --docker-custom-image-name "${ACR_LOGIN_SERVER}/${{ env.IMAGE_NAME }}:${{ github.sha }}" \
+            --output none
+          az webapp restart \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --name ${{ env.APP_NAME }} \
+            --output none
+
+      - name: Deployment summary
+        run: |
+          echo "🚀 Deployed to: https://${{ env.APP_NAME }}.azurewebsites.net"
+          echo "📦 Image: ${{ github.sha }}"

@@ -1,0 +1,17 @@
+{
+  "name": "securechain-blockchain",
+  "version": "1.0.0",
+  "description": "Smart contracts for SecureChain document verification platform",
+  "scripts": {
+    "compile": "truffle compile",
+    "migrate": "truffle migrate --network development",
+    "migrate:ganache": "truffle migrate --network ganache",
+    "test": "truffle test",
+    "console": "truffle console --network development"
+  },
+  "devDependencies": {
+    "truffle": "^5.11.5",
+    "@truffle/hdwallet-provider": "^2.1.15",
+    "truffle-plugin-verify": "^0.6.7"
+  }
+}
